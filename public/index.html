@@ -4,17 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Час для себе</title>
-  <link rel="stylesheet" href="style.css?v=11">  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="style.css?v=12">  <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#f3b8c4">
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
   <link rel="shortcut icon" type="image/png" href="/icon-192.png?v=2">
   <link rel="apple-touch-icon" href="/icon-192.png?v=2">
 </head>
-<body>
+<body class="quiet-home">
+  <section class="quiet-welcome" aria-labelledby="quietGreeting">
+    <h1 id="quietGreeting" tabindex="-1">Я тебе чекав</h1>
+    <button type="button" id="openPlanner">Мої справи</button>
+  </section>
 <h1>🧠 Час для себе</h1>
   <p>Не тримай усе в голові. Давай залишимо це тут.</p>
 
-  <nav>
+  <nav aria-label="Час для себе">
+    <button type="button" id="openQuietHome">До краєвиду</button>
     <button onclick="showInbox()">🧠 Вивантажити з голови</button>
     <button onclick="showToday()">☀️ Сьогодні</button>
     <button onclick="showWeek()">🗓 Тиждень</button>
@@ -79,7 +84,16 @@
   </script>
 
   <script>
-    window.addEventListener('load', () => showToday());
+    document.getElementById('openPlanner').addEventListener('click', () => {
+      document.body.classList.remove('quiet-home');
+      document.getElementById('openQuietHome').focus();
+      showToday();
+    });
+    document.getElementById('openQuietHome').addEventListener('click', () => {
+      document.body.classList.add('quiet-home');
+      window.scrollTo(0, 0);
+      document.getElementById('quietGreeting').focus();
+    });
   </script>
 </body>
 </html>

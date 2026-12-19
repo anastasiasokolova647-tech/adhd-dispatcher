@@ -588,3 +588,44 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px 
 .day-period-tabs button { flex:1 1 125px; }
 .day-period-tabs button[aria-pressed="true"] { background:rgba(255,223,236,.98); outline:2px solid #8b4667; outline-offset:1px; font-weight:700; }
 @media (max-width:600px) { .day-period-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .day-period-tabs button { min-width:0; } }
+
+.quiet-welcome { display: none; }
+
+.quiet-home {
+  padding: 0;
+}
+
+.quiet-home > :is(h1, p, nav, main, #anchorPhrase, #lullabyInvitation) {
+  display: none;
+}
+
+.quiet-home > .quiet-welcome {
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 5rem 1.25rem 6rem;
+}
+
+.quiet-welcome h1 {
+  margin: 0;
+  padding: .18em .42em;
+  border-radius: .55em;
+  background: rgba(23, 18, 25, .68);
+  color: #fff8eb;
+  font: normal clamp(2.1rem, 8vw, 4.5rem)/1.12 Georgia, serif;
+  text-align: center;
+}
+
+.quiet-welcome button {
+  position: absolute;
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  background: rgba(23, 18, 25, .88);
+  color: #fff8eb;
+}
+
+.quiet-welcome button:focus-visible {
+  outline: 2px solid #fff8eb;
+  outline-offset: 4px;
+}
