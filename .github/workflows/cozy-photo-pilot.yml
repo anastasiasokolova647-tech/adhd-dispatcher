@@ -1,0 +1,56 @@
+name: Photographic calendar samples
+
+on:
+  push:
+    branches: [master]
+    paths: [.github/workflows/cozy-photo-pilot.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference dependencies
+        run: |
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install diffusers==0.34.0 transformers==4.53.3 Pillow==11.3.0 accelerate==1.9.0
+      - name: Generate one photograph-style sample per season
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import runpy
+          import torch
+          from diffusers import StableDiffusionPipeline, DPMSolverMultistepScheduler
+          prompt_for = runpy.run_path('scripts/build-cozy-calendar.py')['prompt_for']
+          torch.set_num_threads(min(4, torch.get_num_threads()))
+          pipeline = StableDiffusionPipeline.from_pretrained(
+              'SG161222/Realistic_Vision_V5.1_noVAE',
+              revision='1e9f017a7b1eaefb63a1900ea6c5953d2739fd21',
+              use_safetensors=True, torch_dtype=torch.float32,
+          ).to('cpu')
+          pipeline.scheduler = DPMSolverMultistepScheduler.from_config(pipeline.scheduler.config)
+          output = Path('photo-samples')
+          output.mkdir()
+          for month, day in ((1, 19), (4, 10), (7, 11), (10, 19)):
+              prompt = prompt_for(month, day)
+              image = pipeline(
+                  prompt, negative_prompt='watercolor, painting, illustration, CGI, plastic, oversmoothed, flat lighting, text',
+                  height=512, width=896, num_inference_steps=18, guidance_scale=6.5,
+                  generator=torch.Generator('cpu').manual_seed(991300 + month * 100 + day),
+              ).images[0]
+              image.save(output / f'{month:02d}-{day:02d}.webp', quality=88)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasonal-photo-samples
+          path: photo-samples/*.webp
+          if-no-files-found: error
+          retention-days: 3
