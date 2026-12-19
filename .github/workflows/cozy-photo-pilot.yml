@@ -36,7 +36,9 @@ jobs:
               revision='1e9f017a7b1eaefb63a1900ea6c5953d2739fd21',
               use_safetensors=True, torch_dtype=torch.float32,
           ).to('cpu')
-          pipeline.scheduler = DPMSolverMultistepScheduler.from_config(pipeline.scheduler.config)
+          pipeline.scheduler = DPMSolverMultistepScheduler.from_config(
+              pipeline.scheduler.config, algorithm_type='dpmsolver++', final_sigmas_type='zero',
+          )
           output = Path('photo-samples')
           output.mkdir()
           for month, day in ((1, 19), (4, 10), (7, 11), (10, 19)):
