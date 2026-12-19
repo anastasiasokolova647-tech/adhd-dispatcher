@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: cozy-calendar
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -50,6 +50,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: master
+      - name: Verify these images match the current generator
+        run: |
+          git fetch origin "${{ github.sha }}"
+          git diff --exit-code "${{ github.sha }}" HEAD -- scripts/build-cozy-calendar.py
       - uses: actions/download-artifact@v4
         with:
           pattern: cozy-*

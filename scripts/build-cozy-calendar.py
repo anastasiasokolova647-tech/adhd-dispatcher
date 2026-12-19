@@ -18,7 +18,7 @@ SCENES = (
     "wooden lakeside dock with the water extending to distant mountains",
     "quiet reading chair beside a rain-streaked window facing an orchard",
     "fern-lined woodland path beside a clear stream",
-    "modern cabin with floor-to-ceiling windows overlooking a pine valley",
+    "tiny lit timber cabin beneath enormous mountain silhouettes",
     "river bend in wide hills with tiny cottages far in the distance",
     "cottage kitchen windowsill with an open novel and a ceramic mug",
     "still lake beneath a mountain ridge with reflections along the shore",
@@ -28,14 +28,21 @@ SCENES = (
     "panoramic view over layered mountains from a rocky trail",
     "window seat in a modest book room facing a wooded slope",
     "softly lit boathouse seen across a calm lake",
-    "unoccupied armchair in a glass conservatory facing a woodland garden",
+    "tea on a weathered porch rail above a wide mist-filled valley",
     "winding track and small garden cottage beside a meadow",
-    "large window with a wool rug and tea, facing a dramatic cloudscape",
+    "full-height window overlooking a distant river beneath a dramatic cloudscape",
 )
 LIGHT = (
-    "soft morning light", "blue hour before sunrise", "late afternoon sunlight",
-    "overcast daylight", "low sun after a shower", "cloud shadows at midday",
-    "faint dawn mist", "soft evening twilight", "clear light after sunrise",
+    "low amber sun and ink-blue shadows", "clear indigo dusk with warm windows",
+    "late storm light breaking through clouds", "deep blue rain with copper highlights",
+    "quiet darkness and a sliver of warm light", "sunlight and shadow moving across the valley",
+    "colored dawn over layers of mist", "moonlight in deep cool tones",
+    "soft golden light against deep green shade",
+)
+COMPOSITIONS = (
+    "expansive view, open sky", "layered foreground and far ridges",
+    "low viewpoint, deep view", "off-center framing, generous open space",
+    "spacious panoramic view",
 )
 
 
@@ -43,10 +50,10 @@ def prompt_for(month, day):
     i = sum(calendar.monthrange(2024, m)[1] for m in range(1, month)) + day - 1
     scene = SCENES[(i * 7) % len(SCENES)]
     light = LIGHT[(i // 17 + i * 2) % len(LIGHT)]
+    composition = COMPOSITIONS[(i // 9 + i) % len(COMPOSITIONS)]
     return (
-        f"Photorealistic editorial photograph, {scene}, {SEASONS[month - 1]}, {light}. "
-        "Atmospheric but clear, natural colors, realistic textures, quiet and inviting, "
-        "wide horizontal composition, balanced framing, no people, no text, no logos."
+        f"Cinematic photography, rich deep colors, tactile shadows, {scene}, "
+        f"{SEASONS[month - 1]}, {light}, {composition}, natural atmosphere, no lettering."
     )
 
 
