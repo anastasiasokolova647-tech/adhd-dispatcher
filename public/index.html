@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Час для себе</title>
-  <link rel="stylesheet" href="style.css?v=12">  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="style.css?v=13">  <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#f3b8c4">
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
   <link rel="shortcut icon" type="image/png" href="/icon-192.png?v=2">
@@ -13,13 +13,17 @@
 <body class="quiet-home">
   <section class="quiet-welcome" aria-labelledby="quietGreeting">
     <h1 id="quietGreeting" tabindex="-1">Я тебе чекав</h1>
-    <button type="button" id="openPlanner">Мої справи</button>
+    <div class="quiet-actions">
+      <button type="button" onclick="openBackgroundList()">Фони</button>
+      <button type="button" id="openPlanner">Мої справи</button>
+    </div>
   </section>
 <h1>🧠 Час для себе</h1>
   <p>Не тримай усе в голові. Давай залишимо це тут.</p>
 
   <nav aria-label="Час для себе">
-    <button type="button" id="openQuietHome">До краєвиду</button>
+    <button type="button" onclick="openBackgroundList()">Фони</button>
+    <button type="button" id="openQuietHome">На початковий екран</button>
     <button onclick="showInbox()">🧠 Вивантажити з голови</button>
     <button onclick="showToday()">☀️ Сьогодні</button>
     <button onclick="showWeek()">🗓 Тиждень</button>
@@ -48,9 +52,17 @@
     <button id="homeSaveInbox" type="button">Зберегти</button>
   </main>
 
+  <dialog id="backgroundList" aria-labelledby="backgroundListTitle">
+    <form method="dialog" class="background-list-header">
+      <h2 id="backgroundListTitle">Фони</h2>
+      <button>Закрити</button>
+    </form>
+    <div id="backgroundListContent"></div>
+  </dialog>
+
   <script src="lullaby-catalog.js?v=2"></script>
   <script src="cozy-calendar.js?v=1"></script>
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=34"></script>
   <script src="eye-reminder.js?v=1"></script>
   <script>
     if ("serviceWorker" in navigator) {

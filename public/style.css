@@ -617,10 +617,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px 
   text-align: center;
 }
 
-.quiet-welcome button {
+.quiet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
   position: absolute;
   inset-inline-end: max(1rem, env(safe-area-inset-right));
   inset-block-end: max(1rem, env(safe-area-inset-bottom));
+}
+
+.quiet-welcome button {
   background: rgba(23, 18, 25, .88);
   color: #fff8eb;
 }
@@ -629,3 +635,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px 
   outline: 2px solid #fff8eb;
   outline-offset: 4px;
 }
+
+
+#backgroundList {
+  width: min(48rem, calc(100% - 2rem));
+  max-height: 88vh;
+  border: 1px solid #b995a5;
+  border-radius: 20px;
+  background: #fff8f3;
+  color: #493742;
+}
+#backgroundList::backdrop { background: rgba(23, 18, 25, .68); }
+.background-list-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.background-list-header h2 { margin: 0; }
+#backgroundList label { display: inline-block; margin: .7rem; }
+#backgroundList img { width: 100%; aspect-ratio: 7 / 4; object-fit: cover; border-radius: 8px; display: block; }
+#backgroundList button[aria-pressed="true"] { outline: 2px solid #8b4667; }

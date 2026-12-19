@@ -2492,32 +2492,84 @@ function applyComfortBackground() {
     const hour = new Date().getHours();
     key = hour < 6 || hour >= 22 ? 'night' : hour < 11 ? 'dawn' : hour < 14 ? 'meadow' : hour < 17 ? 'forest' : 'dusk';
   }
-  const day = window.cozyCalendar.dateKey(new Date());
+  const day = daily ? window.cozyCalendar.dateKey(new Date()) : (cozyCalendarReady && !prefs.autoBackground ? prefs.calendarBackground : null);
   const suffix = cozySmallScreen.matches ? '-small' : '';
-  document.body.style.background = daily
+  document.body.style.background = day
     ? `url("/backgrounds/calendar/${day}${suffix}.webp") center center / cover`
     : comfortBackgrounds[key]?.css || '';
   document.body.style.backgroundAttachment = 'fixed';
-  document.body.classList.toggle('comfort-night', daily || key === 'night');
+  document.body.classList.toggle('comfort-night', Boolean(day) || key === 'night');
 }
 function chooseBackground(key) {
   if (!comfortBackgrounds[key]) return;
-  if (updateComfort({ background: key, autoBackground: false, dailyBackground: false })) { applyComfortBackground(); showAtmosphere(); }
+  if (updateComfort({ background: key, calendarBackground: null, autoBackground: false, dailyBackground: false })) { applyComfortBackground(); showAtmosphere(); }
 }
 function toggleAutoBackground(value) {
-  if (updateComfort({ autoBackground: value, ...(value ? { dailyBackground: false } : {}) })) applyComfortBackground();
+  if (updateComfort({ autoBackground: value, ...(value ? { dailyBackground: false, calendarBackground: null } : {}) })) applyComfortBackground();
 }
 function toggleDailyBackground(value) {
-  if (updateComfort({ dailyBackground: value, ...(value ? { autoBackground: false } : {}) })) {
+  if (updateComfort({ dailyBackground: value, ...(value ? { autoBackground: false, calendarBackground: null } : {}) })) {
     applyComfortBackground();
     showAtmosphere();
   }
 }
+function renderBackgroundList(month = new Date().getMonth()) {
+  const view = document.getElementById('backgroundListContent');
+  const prefs = readComfort();
+  const names = new Intl.DateTimeFormat('uk', { month: 'long' });
+  const dates = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long' });
+  const daily = prefs.dailyBackground !== false && !prefs.autoBackground;
+  const days = new Date(2024, month + 1, 0).getDate();
+  view.innerHTML = `
+    ${cozyCalendarReady ? `
+      <button type="button" aria-pressed="${daily}" onclick="pickListedBackground('daily')">Фон дня · автоматично</button>
+      <label>Місяць <select aria-label="Місяць" onchange="renderBackgroundList(Number(this.value)); document.querySelector('#backgroundList select').focus()">
+        ${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === month ? 'selected' : ''}>${names.format(new Date(2024, i, 1))}</option>`).join('')}
+      </select></label>
+      <div class="background-options">
+        ${Array.from({ length: days }, (_, i) => {
+          const date = new Date(2024, month, i + 1);
+          const key = window.cozyCalendar.dateKey(date);
+          return `<button type="button" aria-pressed="${!daily && prefs.calendarBackground === key}" onclick="pickListedBackground('${key}')"><img alt="" loading="lazy" src="/backgrounds/calendar/${key}-small.webp">${dates.format(date)}</button>`;
+        }).join('')}
+      </div>` : '<p>Календарні фони з’являться після публікації комплекту.</p>'}
+    <h3>Звичні фони</h3>
+    <div class="background-options">
+      ${Object.entries(comfortBackgrounds).map(([key, bg]) => `<button type="button" onclick="pickListedBackground('${key}')">${bg.name}</button>`).join('')}
+    </div>`;
+}
+
+function openBackgroundList() {
+  const dialog = document.getElementById('backgroundList');
+  renderBackgroundList();
+  dialog.showModal();
+  if (!cozyCalendarReady) checkCozyCalendar().then(() => {
+    if (dialog.open && cozyCalendarReady) renderBackgroundList();
+  });
+}
+
+function pickListedBackground(key) {
+  const month = Number(key.slice(0, 2));
+  const date = Number(key.slice(3));
+  const isDate = /^\d{2}-\d{2}$/.test(key) &&
+    month >= 1 && month <= 12 && date >= 1 && date <= new Date(2024, month, 0).getDate();
+  if (!Object.hasOwn(comfortBackgrounds, key) && !(cozyCalendarReady && (isDate || key === 'daily'))) return;
+  if (updateComfort({
+    autoBackground: false,
+    dailyBackground: key === 'daily',
+    calendarBackground: isDate ? key : null,
+    ...(Object.hasOwn(comfortBackgrounds, key) ? { background: key } : {}),
+  })) {
+    applyComfortBackground();
+    document.getElementById('backgroundList').close();
+  }
+}
+
 function showAtmosphere() {
   const prefs = readComfort();
   document.querySelector('main').innerHTML = `<h2>🎧 Атмосфера</h2><h3>Бібліотека звуків</h3>
     <p>Твої композиції грають повністю. Повтор починається лише після кінця треку. Гучність атмосфери не змінює будильник.</p>${soundControls()}${alarmMelodyControls()}
-    <h3>Фони</h3><p>Затишні пейзажі для різного часу доби. Обери свій краєвид або дозволь йому змінюватися разом із днем.</p>
+    <h3>Фони</h3><button type="button" onclick="openBackgroundList()">Список фонів</button><p>Затишні пейзажі для різного часу доби. Обери свій краєвид або дозволь йому змінюватися разом із днем.</p>
     <div class="background-options">${Object.entries(comfortBackgrounds).map(([key, bg]) => `<button aria-pressed="${!(cozyCalendarReady && prefs.dailyBackground !== false) && !prefs.autoBackground && (prefs.background || 'original') === key}" onclick="chooseBackground('${key}')" class="background-option"><span style="background:${bg.css || 'url(background.png) center / cover'}"></span>${bg.name}</button>`).join('')}</div>
     ${cozyCalendarReady ? `<label class="gentle-check"><input type="checkbox" ${prefs.dailyBackground !== false && !prefs.autoBackground ? 'checked' : ''} onchange="toggleDailyBackground(this.checked)"> Календар затишку · щодня новий фон</label>` : ''}
     <label class="gentle-check"><input type="checkbox" ${prefs.autoBackground ? 'checked' : ''} onchange="toggleAutoBackground(this.checked)"> Змінювати фон за часом доби</label>
