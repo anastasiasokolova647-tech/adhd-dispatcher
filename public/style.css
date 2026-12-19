@@ -651,3 +651,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px 
 #backgroundList label { display: inline-block; margin: .7rem; }
 #backgroundList img { width: 100%; aspect-ratio: 7 / 4; object-fit: cover; border-radius: 8px; display: block; }
 #backgroundList button[aria-pressed="true"] { outline: 2px solid #8b4667; }
+
+.quiet-home #quietGreeting {
+  animation: quiet-greeting-dismiss 6s step-end forwards;
+}
+@keyframes quiet-greeting-dismiss {
+  to { opacity: 0; }
+}
