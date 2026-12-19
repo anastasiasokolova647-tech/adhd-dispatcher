@@ -2455,6 +2455,8 @@ function showRestRoom() {
   syncSoundControls();
 }
 const comfortBackgrounds = {
+  winterWindow: { name: 'Зимове вікно · фото', css: 'url(/backgrounds/calendar/12-19.webp) center center / cover' },
+  autumnWindow: { name: 'Осіннє вікно · фото', css: 'url(/backgrounds/calendar/10-19.webp) center center / cover' },
   original: { name: 'Мій звичний фон', css: '' },
   meadow: { name: 'Трава в сонці', css: 'url(/backgrounds/meadow.webp) center center / cover' },
   dawn: { name: 'Озеро на світанку', css: 'url(/backgrounds/dawn.webp) center center / cover' },
