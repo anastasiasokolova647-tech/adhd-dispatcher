@@ -1,0 +1,80 @@
+name: Generate cozy calendar
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - scripts/build-cozy-calendar.py
+      - .github/workflows/cozy-calendar.yml
+  workflow_dispatch:
+
+concurrency:
+  group: cozy-calendar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        month: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install diffusers==0.34.0 transformers==4.53.3 Pillow==11.3.0 accelerate==1.9.0
+      - run: python scripts/build-cozy-calendar.py --month ${{ matrix.month }} --output backgrounds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cozy-${{ matrix.month }}
+          path: backgrounds/*.webp
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: generate
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cozy-*
+          path: public/backgrounds/calendar
+          merge-multiple: true
+      - name: Verify all days and exact image uniqueness
+        run: |
+          python - <<'PY'
+          import calendar, hashlib, json
+          from pathlib import Path
+          root = Path('public/backgrounds/calendar')
+          dates = [f'{m:02d}-{d:02d}' for m in range(1, 13) for d in range(1, calendar.monthrange(2024, m)[1] + 1)]
+          for suffix in ('', '-small'):
+              images = [(root / f'{date}{suffix}.webp').read_bytes() for date in dates]
+              if len({hashlib.sha256(data).digest() for data in images}) != 366:
+                  raise SystemExit('Duplicate images')
+              if any(len(data) > 450000 or data[8:12] != b'WEBP' for data in images):
+                  raise SystemExit('Unexpected image format or size')
+          (root / 'ready.json').write_text(json.dumps({'days': len(dates)}) + '\n')
+          PY
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/backgrounds/calendar
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish original daily cozy backgrounds"
+            git push origin HEAD:master
+          fi

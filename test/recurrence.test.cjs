@@ -46,7 +46,7 @@ function app(tasks, answers = []) {
       async play() { this.paused = false; this.playCount++; }
       pause() { this.paused = true; }
     }, navigator: {},
-    window: { location: { hostname: "planner.test" }, addEventListener() {} },
+    window: { location: { hostname: "planner.test" }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} },
     document: {
       readyState: "loading", addEventListener() {}, removeEventListener() {},
       querySelector: s => s === "main" ? main : null,
@@ -66,6 +66,7 @@ function app(tasks, answers = []) {
     localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => { storage.set(key, value); writes++; } }
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../public/lullaby-catalog.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../public/cozy-calendar.js"), "utf8"), context);
   vm.runInContext(source, context);
   context.playCelebration = () => {};
   context.askInboxFolder = () => ({ id: 10, name: "Квартира" });

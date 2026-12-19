@@ -2462,30 +2462,64 @@ const comfortBackgrounds = {
   dusk: { name: 'Сад у вечірніх вогниках', css: 'url(/backgrounds/dusk.webp) center center / cover' },
   night: { name: 'Озеро під місяцем', css: 'url(/backgrounds/night.webp) center center / cover' }
 };
+let cozyCalendarReady = false;
+let cozyMidnightTimer;
+const cozySmallScreen = window.matchMedia('(max-width: 680px)');
+
+async function checkCozyCalendar() {
+  try {
+    const response = await fetch('/backgrounds/calendar/ready.json', { cache: 'no-cache' });
+    cozyCalendarReady = response.ok && (await response.json()).days === 366;
+  } catch {
+    cozyCalendarReady = false;
+  }
+  applyComfortBackground();
+}
+
+function scheduleCozyMidnight() {
+  clearTimeout(cozyMidnightTimer);
+  cozyMidnightTimer = setTimeout(() => {
+    applyComfortBackground();
+    scheduleCozyMidnight();
+  }, window.cozyCalendar.untilMidnight(new Date()) + 80);
+}
+
 function applyComfortBackground() {
   const prefs = readComfort();
   let key = prefs.background || 'original';
+  const daily = cozyCalendarReady && prefs.dailyBackground !== false && !prefs.autoBackground;
   if (prefs.autoBackground) {
     const hour = new Date().getHours();
     key = hour < 6 || hour >= 22 ? 'night' : hour < 11 ? 'dawn' : hour < 14 ? 'meadow' : hour < 17 ? 'forest' : 'dusk';
   }
-  document.body.style.background = comfortBackgrounds[key]?.css || '';
+  const day = window.cozyCalendar.dateKey(new Date());
+  const suffix = cozySmallScreen.matches ? '-small' : '';
+  document.body.style.background = daily
+    ? `url("/backgrounds/calendar/${day}${suffix}.webp") center center / cover`
+    : comfortBackgrounds[key]?.css || '';
   document.body.style.backgroundAttachment = 'fixed';
-  document.body.classList.toggle('comfort-night', key === 'night');
+  document.body.classList.toggle('comfort-night', daily || key === 'night');
 }
 function chooseBackground(key) {
   if (!comfortBackgrounds[key]) return;
-  if (updateComfort({ background: key, autoBackground: false })) { applyComfortBackground(); showAtmosphere(); }
+  if (updateComfort({ background: key, autoBackground: false, dailyBackground: false })) { applyComfortBackground(); showAtmosphere(); }
 }
 function toggleAutoBackground(value) {
-  if (updateComfort({ autoBackground: value })) applyComfortBackground();
+  if (updateComfort({ autoBackground: value, ...(value ? { dailyBackground: false } : {}) })) applyComfortBackground();
+}
+function toggleDailyBackground(value) {
+  if (updateComfort({ dailyBackground: value, ...(value ? { autoBackground: false } : {}) })) {
+    applyComfortBackground();
+    showAtmosphere();
+  }
 }
 function showAtmosphere() {
   const prefs = readComfort();
   document.querySelector('main').innerHTML = `<h2>🎧 Атмосфера</h2><h3>Бібліотека звуків</h3>
     <p>Твої композиції грають повністю. Повтор починається лише після кінця треку. Гучність атмосфери не змінює будильник.</p>${soundControls()}${alarmMelodyControls()}
     <h3>Фони</h3><p>Затишні пейзажі для різного часу доби. Обери свій краєвид або дозволь йому змінюватися разом із днем.</p>
-    <div class="background-options">${Object.entries(comfortBackgrounds).map(([key, bg]) => `<button aria-pressed="${!prefs.autoBackground && (prefs.background || 'original') === key}" onclick="chooseBackground('${key}')" class="background-option"><span style="background:${bg.css || 'url(background.png) center / cover'}"></span>${bg.name}</button>`).join('')}</div>
+    <div class="background-options">${Object.entries(comfortBackgrounds).map(([key, bg]) => `<button aria-pressed="${!(cozyCalendarReady && prefs.dailyBackground !== false) && !prefs.autoBackground && (prefs.background || 'original') === key}" onclick="chooseBackground('${key}')" class="background-option"><span style="background:${bg.css || 'url(background.png) center / cover'}"></span>${bg.name}</button>`).join('')}</div>
+    ${cozyCalendarReady ? `<label class="gentle-check"><input type="checkbox" ${prefs.dailyBackground !== false && !prefs.autoBackground ? 'checked' : ''} onchange="toggleDailyBackground(this.checked)"> Календар затишку · щодня новий фон</label>` : ''}
     <label class="gentle-check"><input type="checkbox" ${prefs.autoBackground ? 'checked' : ''} onchange="toggleAutoBackground(this.checked)"> Змінювати фон за часом доби</label>
     <p class="gentle-note">Озеро 06–11 · сонячна трава 11–14 · сад 14–17 · вечір 17–22 · ніч 22–06. Час цього пристрою. Ручний вибір вимикає автоматичний.</p>
     <button onclick="showToday()">До мого дня</button>`;
@@ -2572,7 +2606,17 @@ function deleteVictory(id) {
     if (updateComfort({ victories: (readComfort().victories || []).filter(v => v.id !== id) })) showVictories();
   }
 }
-window.addEventListener('load', applyComfortBackground);
+window.addEventListener('load', () => {
+  applyComfortBackground();
+  checkCozyCalendar();
+  scheduleCozyMidnight();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  applyComfortBackground();
+  scheduleCozyMidnight();
+});
+cozySmallScreen.addEventListener('change', applyComfortBackground);
 setInterval(applyComfortBackground, 60000);
 
 const comfortMelodies = {
