@@ -2455,8 +2455,8 @@ function showRestRoom() {
   syncSoundControls();
 }
 const comfortBackgrounds = {
-  winterWindow: { name: 'Зимове вікно · фото', css: 'url(/backgrounds/calendar/12-19.webp) center center / cover' },
-  autumnWindow: { name: 'Осіннє вікно · фото', css: 'url(/backgrounds/calendar/10-19.webp) center center / cover' },
+  winterWindow: { name: 'Зимове вікно · ілюстрація', css: 'url(/backgrounds/winter-window.webp) center center / cover' },
+  autumnWindow: { name: 'Осіннє вікно · ілюстрація', css: 'url(/backgrounds/calendar/10-19.webp) center center / cover' },
   original: { name: 'Мій звичний фон', css: '' },
   meadow: { name: 'Трава в сонці', css: 'url(/backgrounds/meadow.webp) center center / cover' },
   dawn: { name: 'Озеро на світанку', css: 'url(/backgrounds/dawn.webp) center center / cover' },
@@ -2535,6 +2535,7 @@ function renderBackgroundList(month = new Date().getMonth()) {
           return `<button type="button" aria-pressed="${!daily && prefs.calendarBackground === key}" onclick="pickListedBackground('${key}')"><img alt="" loading="lazy" src="/backgrounds/calendar/${key}-small.webp">${dates.format(date)}</button>`;
         }).join('')}
       </div>` : '<p>Календарні фони з’являться після публікації комплекту.</p>'}
+    <p><a href="/backgrounds/calendar/photo-credits.html" target="_blank" rel="noopener">Автори фотографій</a></p>
     <h3>Звичні фони</h3>
     <div class="background-options">
       ${Object.entries(comfortBackgrounds).map(([key, bg]) => `<button type="button" onclick="pickListedBackground('${key}')">${bg.name}</button>`).join('')}
