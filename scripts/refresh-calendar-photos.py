@@ -29,21 +29,14 @@ PHOTO = {'06-07'} | {f'12-{d:02}' for d in range(1,32)}
 KEEP = ART | PHOTO
 DATES = [f'{m:02}-{d:02}' for m in range(1,13) for d in range(1,calendar.monthrange(2024,m)[1]+1)]
 # Different themes within each season, rather than a single repetitive mountain scene.
-QUERIES = {
-1: ['snow covered forest winter','snow mountains winter lake','winter village snow landscape','winter river ice landscape','winter sunrise snow landscape','snowy fir trees mountains'],
-2: ['winter mountain snow landscape','frost forest winter landscape','frozen lake winter sunset','snow covered countryside winter','winter stream snow','winter mountain cabin snow'],
-3: ['early spring snowmelt mountain landscape','snowdrops woodland spring','spring river valley landscape','march fog forest landscape','early spring meadow landscape','crocus mountain spring'],
-4: ['spring cherry blossom landscape','spring woodland bluebells','spring mountain lake landscape','spring green river landscape','apple blossom orchard spring','spring forest waterfall'],
-5: ['spring wildflowers meadow landscape','spring mountains green landscape','may woodland stream','spring lake reflection landscape','spring countryside rolling hills','spring flowering garden landscape'],
-6: ['summer wildflower meadow mountains','summer alpine lake landscape','green forest waterfall','summer rolling hills countryside','summer river valley sunrise','summer mountain village landscape'],
-7: ['summer mountain lake reflection','summer woodland river waterfall','summer meadow wildflowers','summer sunset lake landscape','summer coast cliffs landscape','summer green mountain valley'],
-8: ['summer golden wheat fields landscape','summer lake sunset landscape','summer mountain wildflower landscape','summer forest stream','summer countryside hills sunset','summer coast sunset landscape'],
-9: ['early autumn mountain lake landscape','september countryside landscape','autumn mist valley forest','autumn river landscape','autumn golden meadow','autumn mountains sunrise'],
-10: ['autumn forest foliage landscape','autumn mountain lake reflection','autumn misty river landscape','autumn maple garden landscape','autumn hills golden trees','autumn woodland waterfall'],
-11: ['late autumn misty forest landscape','november landscape bare trees','autumn lake fog landscape','late autumn hills landscape','autumn river bare trees','autumn first snow mountain landscape'],
+CATEGORIES = {
+    'Winter': ['Winter landscapes in Austria','Winter riverscapes','Winter landscapes in Finland','Winter landscapes in Poland','Winter landscapes in Switzerland','Winter landscapes in Norway','Winter landscapes in France','Snow-covered trees','Snow-covered mountains','Forests in winter','Winter landscapes in Germany','Winter landscapes in Ukraine','Winter landscapes in Canada','Winter landscapes in Sweden'],
+    'Spring': ['Spring riverscapes','Spring landscapes in Germany','Spring landscapes in Poland','Spring landscapes in Austria','Spring landscapes in Switzerland','Spring landscapes in Ukraine','Spring landscapes in France','Spring landscapes in the United Kingdom','Forests in spring','Cherry blossom landscapes','Flowering meadows','Spring landscapes in Japan','Spring landscapes in the Czech Republic'],
+    'Summer': ['Summer riverscapes','Summer landscapes in Austria','Summer landscapes in Switzerland','Summer landscapes in Germany','Summer landscapes in Norway','Summer landscapes in Poland','Summer landscapes in Ukraine','Summer landscapes in France','Summer landscapes in the United Kingdom','Forests in summer','Featured pictures of lakes','Featured pictures of landscapes','Featured pictures of mountains','Featured pictures of waterfalls'],
+    'Autumn': ['Autumn landscapes in Finland','Indian summer in Poland','Autumn landscapes in Germany','Autumn landscapes in Austria','Autumn landscapes in Switzerland','Autumn landscapes in Ukraine','Autumn landscapes in France','Autumn landscapes in Canada','Autumn landscapes in the United Kingdom','Autumn riverscapes','Autumn foliage','Forests in autumn','Autumn landscapes in Japan','Autumn landscapes in Sweden'],
 }
 BAD = re.compile(r'\b(?:illustration|painting|drawing|engraving|lithograph|watercolor|watercolour|oil on canvas|digital art|ai.generated|artificial intelligence|midjourney|stable diffusion|dall.e|screenshot|map|diagram|logo|poster|selfie|portrait|collage|sculpture|statue|museum|photograph of (?:a |the )?(?:painting|artwork))\b',re.I)
-TITLE_BAD = re.compile(r'\b(?:people|person|man|woman|child|tourist|group photo|car|train|bus|airplane|aircraft|street|stadium|church|cemetery|construction|factory|building interior|sign|flag|road traffic|parking|city centre|city center|concert|event)\b',re.I)
+TITLE_BAD = re.compile(r'\b(?:people|person|man|woman|child|tourist|group photo|car|train|bus|airplane|aircraft|street|stadium|church|cemetery|construction|factory|building interior|sign|flag|road traffic|parking|city centre|city center|concert|event|duck|ducks|shoveler|merganser|gadwall|mallard|goose|geese|swan|bird|birds|wildlife refuge|seedling|seedlings|satellite|modis|nasa|aerial|drone|helicopter|map|lccn|archive|historic photograph|stamp|taxidermy|insect|butterfly|cat|dog|cow|horse|deer|animal|animals|mushroom|macro|close.up|specimen|ski race|skiing competition)\b',re.I)
 LICENSES = re.compile(r'^(?:CC BY(?:-SA)? [1-4]\.0|CC0(?: 1\.0)?|Public domain|PDM(?: 1\.0)?)$',re.I)
 SESSION = requests.Session()
 SESSION.headers.update({'User-Agent':'ChasDliaSebeCalendar/1.0 (seasonal photo selection; https://github.com/anastasiasokolova647-tech/adhd-dispatcher)'})
@@ -109,15 +102,45 @@ def candidate(page):
     return dict(title=title,url=thumb,source=i['descriptionurl'],author=author,license=lic,
                 license_url=lic_url,sha1=i.get('sha1',''),score=(8 if quality else 0)+(4 if camera else 0)+min(3,w/2000))
 
-def search(query,offset=0):
-    params=dict(action='query',format='json',formatversion=2,generator='search',
-        gsrnamespace=6,gsrsearch=query+' filetype:bitmap',gsrlimit=35,gsroffset=offset,
+API='https://commons.wikimedia.org/w/api.php'
+CONTINUATION={}
+EXHAUSTED=set()
+EXCLUDE_CATEGORY=re.compile(r'painting|print|artwork|drawing|stamp|map|people|portrait|animals|birds|sports|transport|railway|street|architecture|by artist|by year|by month',re.I)
+
+def category_tree(season):
+    parent=f'{season} landscapes by country'
+    try:
+        data=request(API,params=dict(action='query',format='json',formatversion=2,list='categorymembers',
+            cmtitle='Category:'+parent,cmtype='subcat',cmlimit=100)).json()
+        extra=[p['title'].removeprefix('Category:') for p in data.get('query',{}).get('categorymembers',[])]
+    except Exception:
+        extra=[]
+    return list(dict.fromkeys(CATEGORIES[season]+extra+[f'{season} landscapes']))
+
+def category_page(category):
+    if category in EXHAUSTED: return [], []
+    params=dict(action='query',format='json',formatversion=2,generator='categorymembers',
+        gcmtitle='Category:'+category,gcmtype='file|subcat',gcmlimit=45,
         prop='imageinfo',iiprop='url|size|mime|sha1|metadata|extmetadata',iiurlwidth=1920,
         iiextmetadatafilter='Artist|Credit|LicenseShortName|LicenseUrl|ImageDescription|Categories|Restrictions')
-    data=request('https://commons.wikimedia.org/w/api.php',params=params).json()
+    params.update(CONTINUATION.get(category,{}))
+    data=request(API,params=params).json()
     if 'error' in data: raise RuntimeError(str(data['error']))
-    found=[candidate(p) for p in data.get('query',{}).get('pages',[])]
-    return sorted((c for c in found if c),key=lambda c:c['score'],reverse=True)
+    if 'continue' in data: CONTINUATION[category]=data['continue']
+    else: EXHAUSTED.add(category)
+    pages=data.get('query',{}).get('pages',[])
+    found=[candidate(p) for p in pages if p.get('ns')==6]
+    sub=[p['title'].removeprefix('Category:') for p in pages if p.get('ns')==14 and not EXCLUDE_CATEGORY.search(p['title'])]
+    return sorted((c for c in found if c),key=lambda c:c['score'],reverse=True),sub
+
+def season_for(month):
+    return 'Winter' if month<=2 else 'Spring' if month<=5 else 'Summer' if month<=8 else 'Autumn'
+
+def series_key(title):
+    t=re.sub(r'\.(?:jpg|jpeg)$','',title,flags=re.I)
+    t=re.sub(r'\([^)]*\d[^)]*\)','',t)
+    t=re.sub(r'\b\d+\b','',t)
+    return re.sub(r'[^\w]+',' ',t.lower()).strip()
 
 def encode(data):
     with Image.open(io.BytesIO(data)) as original:
@@ -176,25 +199,34 @@ def main():
     visual=[dhash_file(ROOT/(d+'.webp')) for d in PHOTO]
     records={}
     pools={}
-    offsets={}
+    roots={}
+    page_counts={}
+    used_series=set()
+    # Broad, curated categories bypass overloaded full-text search. Round-robin for variety.
     for date in targets:
         month,day=map(int,date.split('-'))
-        themes=QUERIES[month]+(['winter landscape snow','winter forest snow','winter lake mountains'] if month<=2 else ['spring landscape','spring woodland','spring countryside'] if month<=5 else ['summer landscape','summer mountain lake','summer forest landscape'] if month<=8 else ['autumn landscape','autumn foliage forest','autumn lake landscape'])
+        season=season_for(month)
+        if season not in roots:
+            roots[season]=category_tree(season)
+        themes=roots[season]
         got=False
-        for turn in range(len(themes)*3):
+        for turn in range(250):
             q=themes[(day-1+turn)%len(themes)]
             pool=pools.setdefault(q,[])
-            if not pool:
-                offset=offsets.get(q,0)
-                if offset>=140: continue
-                try: pool.extend(search(q,offset))
+            if not pool and q not in EXHAUSTED and page_counts.get(q,0)<5:
+                try:
+                    found,sub=category_page(q)
+                    pool.extend(found)
+                    for subcat in sub:
+                        if subcat not in themes: themes.append(subcat)
                 except Exception as e:
-                    print(f'Search retry on another theme: {q}: {e}',flush=True)
-                offsets[q]=offset+35
+                    print(f'Category unavailable: {q}: {e}',flush=True)
+                page_counts[q]=page_counts.get(q,0)+1
             while pool:
                 c=pool.pop(0)
                 key=c['title'].replace('_',' ').lower()
-                if key in used or (c['sha1'] and c['sha1'] in hashes): continue
+                series=series_key(c['title'])
+                if key in used or series in used_series or (c['sha1'] and c['sha1'] in hashes): continue
                 try:
                     r=request(c['url'],stream=True)
                     with r:
@@ -203,15 +235,15 @@ def main():
                             data.extend(chunk)
                             if len(data)>30_000_000: raise ValueError('Image download too large')
                     imgs,dhash=encode(bytes(data))
-                    if any((dhash^v).bit_count()<5 for v in visual): continue
+                    if any((dhash^v).bit_count()<6 for v in visual): continue
                 except Exception as e:
                     print(f'Skipped {c["title"]}: {e}',flush=True)
                     continue
-                used.add(key); hashes.add(c['sha1']); visual.append(dhash)
+                used.add(key); used_series.add(series); hashes.add(c['sha1']); visual.append(dhash)
                 for suffix,img in zip(('','-small'),imgs):
                     (ROOT/(date+suffix+'.webp')).write_bytes(img)
                 records[date]={k:v for k,v in c.items() if k not in ('url','score')}
-                print(f'{date}: {c["title"]} ({c["license"]})',flush=True)
+                print(f'{date}: {c["title"]} ({c["license"]}) via {q}',flush=True)
                 got=True
                 break
             if got: break
