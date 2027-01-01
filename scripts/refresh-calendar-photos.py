@@ -35,8 +35,18 @@ CATEGORIES = {
     'Summer': ['Summer riverscapes','Summer landscapes in Austria','Summer landscapes in Switzerland','Summer landscapes in Germany','Summer landscapes in Norway','Summer landscapes in Poland','Summer landscapes in Ukraine','Summer landscapes in France','Summer landscapes in the United Kingdom','Forests in summer','Featured pictures of lakes','Featured pictures of landscapes','Featured pictures of mountains','Featured pictures of waterfalls'],
     'Autumn': ['Autumn landscapes in Finland','Indian summer in Poland','Autumn landscapes in Germany','Autumn landscapes in Austria','Autumn landscapes in Switzerland','Autumn landscapes in Ukraine','Autumn landscapes in France','Autumn landscapes in Canada','Autumn landscapes in the United Kingdom','Autumn riverscapes','Autumn foliage','Forests in autumn','Autumn landscapes in Japan','Autumn landscapes in Sweden'],
 }
+QUALITY_CATS = ['Featured pictures of landscapes','Featured pictures of lakes','Featured pictures of mountains','Quality images of forests','Quality images of mountains','Quality images of valleys',
+    *[f'Quality images of landscapes in {c}' for c in ('Austria','Switzerland','Germany','Poland','Czech Republic','France','United Kingdom','Norway','Finland','Sweden','Canada','Iceland','Ukraine','Japan','United States')],
+    'Quality images of Lindulovskaja grove','Quality images of lakes','Quality images of waterfalls','Featured pictures of waterfalls']
+SEASON_PATTERNS = {
+    'Winter': r'\b(winter|snow|snowy|snowfall|frost|frosty|wintry|frozen|neige|schnee|hiver|winterlandschaft|зима|зимовий|winterlich)\b',
+    'Spring': r'\b(spring|blossoms?|flowering|printemps|frühling|fruehling|весна|весняний|sakura)\b',
+    'Summer': r'\b(summer|midsummer|summertime|sommer|été|літо|літній)\b',
+    'Autumn': r'\b(autumn|fall foliage|autumnal|herbst|automne|осінь|осінній|indian summer)\b',
+}
+NATURE = re.compile(r'mountain|landscape|forest|woods?|lake|river|waterfall|meadow|valley|hills?|countryside|sunset|sunrise|seaside|coast|snow|frost|alps|berg|wald|see|tal|fluss|landschaft|forêt|lac|montagne|rivière|озер|ліс|гір|гори|річк|луг|долин|пейзаж',re.I)
 BAD = re.compile(r'\b(?:illustration|painting|drawing|engraving|lithograph|watercolor|watercolour|oil on canvas|digital art|ai.generated|artificial intelligence|midjourney|stable diffusion|dall.e|screenshot|map|diagram|logo|poster|selfie|portrait|collage|sculpture|statue|museum|photograph of (?:a |the )?(?:painting|artwork))\b',re.I)
-TITLE_BAD = re.compile(r'\b(?:people|person|man|woman|child|tourist|group photo|car|train|bus|airplane|aircraft|street|stadium|church|cemetery|construction|factory|building interior|sign|flag|road traffic|parking|city centre|city center|concert|event|duck|ducks|shoveler|merganser|gadwall|mallard|goose|geese|swan|bird|birds|wildlife refuge|seedling|seedlings|satellite|modis|nasa|aerial|drone|helicopter|map|lccn|archive|historic photograph|stamp|taxidermy|insect|butterfly|cat|dog|cow|horse|deer|animal|animals|mushroom|macro|close.up|specimen|ski race|skiing competition)\b',re.I)
+TITLE_BAD = re.compile(r'\b(?:people|person|man|woman|child|tourist|group photo|car|train|bus|airplane|aircraft|street|stadium|church|cemetery|construction|factory|building interior|sign|flag|road traffic|parking|city centre|city center|concert|event|duck|ducks|shoveler|merganser|gadwall|mallard|goose|geese|swan|bird|birds|wildlife refuge|seedling|seedlings|satellite|modis|nasa|aerial|drone|helicopter|map|lccn|archive|historic photograph|stamp|taxidermy|insect|butterfly|cat|dog|cow|horse|deer|animal|animals|mushroom|macro|close.up|specimen|ski race|skiing|skiing competition|burning|ruins?|industrial|cityscape|district|boulevard|seabirds|paddler|walker|castle|fire|flooding|city|urban|station|tower|polytech|campus|market|dirt road|ice road)\b',re.I)
 LICENSES = re.compile(r'^(?:CC BY(?:-SA)? [1-4]\.0|CC0(?: 1\.0)?|Public domain|PDM(?: 1\.0)?)$',re.I)
 SESSION = requests.Session()
 SESSION.headers.update({'User-Agent':'ChasDliaSebeCalendar/1.0 (seasonal photo selection; https://github.com/anastasiasokolova647-tech/adhd-dispatcher)'})
@@ -99,13 +109,17 @@ def candidate(page):
     if not i['descriptionurl'].startswith('https://commons.wikimedia.org/'):
         return None
     quality=bool(re.search(r'quality images|featured pictures',cats,re.I))
+    season_text=title+' '+description+' '+cats
+    capture=next((str(x.get('value','')) for x in i.get('metadata',[]) if isinstance(x,dict) and x.get('name','').lower()=='datetimeoriginal'),'')
+    match=re.search(r'(?:19|20)\d{2}[:-](\d{2})[:-]\d{2}',capture)
+    captured_month=int(match.group(1)) if match and 1<=int(match.group(1))<=12 else None
     return dict(title=title,url=thumb,source=i['descriptionurl'],author=author,license=lic,
-                license_url=lic_url,sha1=i.get('sha1',''),score=(8 if quality else 0)+(4 if camera else 0)+min(3,w/2000))
+                license_url=lic_url,sha1=i.get('sha1',''),season_text=season_text,captured_month=captured_month,quality=quality,score=(8 if quality else 0)+(4 if camera else 0)+min(3,w/2000))
 
 API='https://commons.wikimedia.org/w/api.php'
 CONTINUATION={}
 EXHAUSTED=set()
-EXCLUDE_CATEGORY=re.compile(r'painting|print|artwork|drawing|stamp|map|people|portrait|animals|birds|sports|transport|railway|street|architecture|by artist|by year|by month',re.I)
+EXCLUDE_CATEGORY=re.compile(r'painting|print|artwork|drawing|stamp|map|people|portrait|animals|birds|sports|transport|railway|street|architecture|cityscape|urban|leafless trees|unidentified locations|vineyards|by artist|by year|by month',re.I)
 
 def category_tree(season):
     parent=f'{season} landscapes by country'
@@ -115,7 +129,7 @@ def category_tree(season):
         extra=[p['title'].removeprefix('Category:') for p in data.get('query',{}).get('categorymembers',[])]
     except Exception:
         extra=[]
-    return list(dict.fromkeys(CATEGORIES[season]+extra+[f'{season} landscapes']))
+    return list(dict.fromkeys(QUALITY_CATS+CATEGORIES[season]+extra+[f'{season} landscapes']))
 
 def category_page(category):
     if category in EXHAUSTED: return [], []
@@ -134,7 +148,16 @@ def category_page(category):
     return sorted((c for c in found if c),key=lambda c:c['score'],reverse=True),sub
 
 def season_for(month):
-    return 'Winter' if month<=2 else 'Spring' if month<=5 else 'Summer' if month<=8 else 'Autumn'
+    return 'Winter' if month<=2 or month==12 else 'Spring' if month<=5 else 'Summer' if month<=8 else 'Autumn'
+
+def season_fit(c, season, category):
+    text=c['season_text']
+    explicit={name for name,pattern in SEASON_PATTERNS.items() if re.search(pattern,text,re.I)}
+    if explicit and season not in explicit: return False
+    if season in explicit: return True
+    if re.search(SEASON_PATTERNS[season],category,re.I): return bool(NATURE.search(text))
+    if c['captured_month'] and season_for(c['captured_month'])==season and season!='Winter': return True
+    return False
 
 def series_key(title):
     t=re.sub(r'\.(?:jpg|jpeg)$','',title,flags=re.I)
@@ -194,36 +217,46 @@ def main():
         return
     original={d+s:hashlib.sha256((ROOT/(d+s+'.webp')).read_bytes()).hexdigest() for d in KEEP for s in ('','-small')}
     existing=(ROOT/'photo-credits.html').read_text(encoding='utf-8')
+    existing=re.sub(r'<section id="photo-refresh-2027">.*?</section>','',existing,flags=re.S)
+    checkpoint=ROOT/'photo-refresh-2027.json'
+    records=json.loads(checkpoint.read_text(encoding='utf-8')).get('replaced',{}) if checkpoint.exists() else {}
+    assert set(records)<=set(targets)
     used={unquote(x).replace('_',' ').lower() for x in re.findall(r'/wiki/(File:[^"<>]+)',existing)}
-    hashes=set()
-    visual=[dhash_file(ROOT/(d+'.webp')) for d in PHOTO]
-    records={}
+    used.update(c['title'].replace('_',' ').lower() for c in records.values())
+    hashes={c['sha1'] for c in records.values() if c.get('sha1')}
+    visual=[dhash_file(ROOT/(d+'.webp')) for d in PHOTO|set(records)]
+    used_series={series_key(c['title']) for c in records.values()}
     pools={}
     roots={}
     page_counts={}
-    used_series=set()
     # Broad, curated categories bypass overloaded full-text search. Round-robin for variety.
+    deadline=time.monotonic()+35*60
     for date in targets:
+        if time.monotonic()>deadline: break
+        if date in records: continue
         month,day=map(int,date.split('-'))
         season=season_for(month)
         if season not in roots:
             roots[season]=category_tree(season)
         themes=roots[season]
         got=False
-        for turn in range(250):
+        for turn in range(150):
+            if time.monotonic()>deadline: break
             q=themes[(day-1+turn)%len(themes)]
             pool=pools.setdefault(q,[])
-            if not pool and q not in EXHAUSTED and page_counts.get(q,0)<5:
+            if not any(season_fit(c,season,q) for c in pool) and q not in EXHAUSTED and page_counts.get(q,0)<12:
                 try:
                     found,sub=category_page(q)
                     pool.extend(found)
                     for subcat in sub:
-                        if subcat not in themes: themes.append(subcat)
+                        if subcat not in themes and len(themes)<120: themes.append(subcat)
                 except Exception as e:
                     print(f'Category unavailable: {q}: {e}',flush=True)
                 page_counts[q]=page_counts.get(q,0)+1
-            while pool:
-                c=pool.pop(0)
+            eligible=[c for c in pool if season_fit(c,season,q) and (c['quality'] or q.startswith(('Quality images','Featured pictures')) or NATURE.search(c['title']))]
+            while eligible:
+                c=eligible.pop(0)
+                pool.remove(c)
                 key=c['title'].replace('_',' ').lower()
                 series=series_key(c['title'])
                 if key in used or series in used_series or (c['sha1'] and c['sha1'] in hashes): continue
@@ -242,23 +275,25 @@ def main():
                 used.add(key); used_series.add(series); hashes.add(c['sha1']); visual.append(dhash)
                 for suffix,img in zip(('','-small'),imgs):
                     (ROOT/(date+suffix+'.webp')).write_bytes(img)
-                records[date]={k:v for k,v in c.items() if k not in ('url','score')}
+                records[date]={k:v for k,v in c.items() if k not in ('url','score','season_text','captured_month','quality')}
                 print(f'{date}: {c["title"]} ({c["license"]}) via {q}',flush=True)
                 got=True
                 break
             if got: break
         if not got:
-            raise RuntimeError(f'No verified suitable licensed photograph for {date}; no publication')
-    assert set(records)==set(targets)
+            print(f'Unfilled {date}: original retained for next pass',flush=True)
+        # Save explicit progress after each day so a partial run is recoverable.
+        checkpoint.write_text(json.dumps({'preserved_illustrations':sorted(ART),'preserved_photos':sorted(PHOTO),'replaced':records,'unfilled':[d for d in targets if d not in records]},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    assert set(records)<=set(targets)
     for k,v in original.items():
         assert hashlib.sha256((ROOT/(k+'.webp')).read_bytes()).hexdigest()==v, f'Protected image changed: {k}'
     for suffix in ('','-small'):
         assert len({hashlib.sha256((ROOT/(d+suffix+'.webp')).read_bytes()).digest() for d in DATES})==366
-        for d in targets:
+        for d in records:
             with Image.open(ROOT/(d+suffix+'.webp')) as im:
                 im.verify()
     (ROOT/'photo-credits.html').write_text(write_credits(existing,records),encoding='utf-8')
-    (ROOT/'photo-refresh-2027.json').write_text(json.dumps({'preserved_illustrations':sorted(ART),'preserved_photos':sorted(PHOTO),'replaced':records},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    print(f'Validated {len(records)} replacement photos and {len(KEEP)} unchanged dates',flush=True)
+    (ROOT/'photo-refresh-2027.json').write_text(json.dumps({'preserved_illustrations':sorted(ART),'preserved_photos':sorted(PHOTO),'replaced':records,'unfilled':[d for d in targets if d not in records]},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(f'Validated {len(records)} replacement photos; {len(targets)-len(records)} unfilled; {len(KEEP)} protected dates. Review branch only.',flush=True)
 
 if __name__=='__main__': main()

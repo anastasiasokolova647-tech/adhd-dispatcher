@@ -35,5 +35,19 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add public/backgrounds/calendar
-          git commit -m "Refresh seasonal calendar with licensed photography"
-          git push origin HEAD:calendar-photo-refresh-2027
+          if ! git diff --cached --quiet; then
+            git commit -m "Stage verified seasonal photograph progress"
+            git push origin HEAD:calendar-photo-refresh-2027
+          fi
+      - name: Report exact coverage (not a deployment)
+        run: |
+          python - <<'PY2' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          m=json.loads(Path("public/backgrounds/calendar/photo-refresh-2027.json").read_text())
+          print("## Staged photos — not published")
+          print(f"New photos: {len(m['replaced'])}/301")
+          print(f"Still waiting for suitable photos: {len(m['unfilled'])}")
+          print("Protected originals: 65")
+          print("Status: " + ("ready for visual review" if not m['unfilled'] else "partial; continue and review before deployment"))
+          PY2
